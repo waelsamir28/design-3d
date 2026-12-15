@@ -1,0 +1,46 @@
+name: Build Windows EXE (Design 3D Studio)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build web app (single-file dist)
+        run: npm run build
+
+      - name: Install Electron packager deps
+        run: npm install --no-save --legacy-peer-deps electron@31.7.7 electron-builder@25.1.8
+
+      - name: Build Windows EXE (NSIS + Portable)
+        run: npx electron-builder --win --x64 --config electron-builder.json --publish never
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: "false"
+
+      - name: Upload installer artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: Design-3D-Studio-Windows
+          path: |
+            release/*.exe
+            release/*.msi
+            release/*.zip
+            release/*.blockmap
+            release/latest.yml
+          if-no-files-found: warn
