@@ -13,6 +13,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { OBJExporter } from 'three/examples/jsm/exporters/OBJExporter.js';
+import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
 import {
   MaterialConfig,
   SceneSettings,
@@ -38,6 +39,7 @@ export interface Viewport3DHandle {
   renderPngBlob: (width: number, height: number, transparent: boolean) => Promise<Blob>;
   renderPsdPasses: (width: number, height: number) => Promise<PsdPassCanvases>;
   exportObjString: () => string;
+  exportGlbBlob: () => Promise<Blob>;
   renderTurntableSheet: (frames: number, frameSize: number) => Promise<string>;
 }
 
@@ -47,6 +49,7 @@ interface Viewport3DProps {
   lighting: StudioLighting;
   sceneSettings: SceneSettings;
   fontVersion: number;
+  logoDataUrl?: string;
   onSelectLayer: (id: string) => void;
   onStatsUpdate?: (stats: ViewportStats) => void;
 }
@@ -169,6 +172,7 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
       lighting,
       sceneSettings,
       fontVersion,
+      logoDataUrl,
       onSelectLayer,
       onStatsUpdate,
     },
@@ -212,6 +216,47 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         cancelled = true;
       };
     }, [layers.map((l) => `${l.fontFamily}:${l.fontWeight}`).join('|'), fontVersion]);
+
+    // Build an actual textured, beveled 3D logo slab in the Three.js scene.
+    useEffect(() => {
+      const root = textRootRef.current;
+      if (!root || !logoDataUrl) return;
+      let disposed = false;
+      const image = new Image();
+      image.onload = () => {
+        if (disposed) return;
+        const canvas = document.createElement('canvas');
+        canvas.width = image.naturalWidth || 512;
+        canvas.height = image.naturalHeight || 512;
+        const ctx = canvas.getContext('2d');
+        if (!ctx) return;
+        ctx.drawImage(image, 0, 0);
+        const texture = new THREE.CanvasTexture(canvas);
+        texture.colorSpace = THREE.SRGBColorSpace;
+        texture.anisotropy = rendererRef.current?.capabilities.getMaxAnisotropy() || 1;
+        const ratio = canvas.width / Math.max(1, canvas.height);
+        const width = ratio >= 1 ? 2.15 : 1.65 * ratio;
+        const height = width / ratio;
+        const box = new THREE.BoxGeometry(width, height, 0.16, 1, 1, 1);
+        const side = new THREE.MeshPhysicalMaterial({ color: '#17202e', metalness: 0.82, roughness: 0.22, clearcoat: 0.9 });
+        const face = new THREE.MeshBasicMaterial({ map: texture, transparent: true, alphaTest: 0.02, side: THREE.DoubleSide, toneMapped: false });
+        const materials = [side, side, side, side, face, side];
+        const mesh = new THREE.Mesh(box, materials);
+        mesh.name = 'Imported_3D_Logo';
+        mesh.position.set(2.0, -0.6, 0.25);
+        mesh.rotation.y = -0.16;
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        mesh.userData.logoAsset = true;
+        root.add(mesh);
+      };
+      image.src = logoDataUrl;
+      return () => {
+        disposed = true;
+        const old = root.getObjectByName('Imported_3D_Logo');
+        if (old) { root.remove(old); disposeObjectTree(old); }
+      };
+    }, [logoDataUrl, fontsReadyTick]);
 
     // Initialize WebGL Scene once
     useEffect(() => {
@@ -969,6 +1014,14 @@ export const Viewport3D = forwardRef<Viewport3DHandle, Viewport3DProps>(
         if (!textRoot) return '';
         const exporter = new OBJExporter();
         return exporter.parse(textRoot);
+      },
+      async exportGlbBlob(): Promise<Blob> {
+        const textRoot = textRootRef.current;
+        if (!textRoot) throw new Error('محرك العرض غير جاهز');
+        const exporter = new GLTFExporter();
+        const result = await exporter.parseAsync(textRoot, { binary: true, onlyVisible: true });
+        if (!(result instanceof ArrayBuffer)) throw new Error('تعذر إنشاء ملف GLB');
+        return new Blob([result], { type: 'model/gltf-binary' });
       },
 
       async renderTurntableSheet(frames: number, frameSize: number): Promise<string> {
