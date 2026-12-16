@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Camera,
   Eye,
+  ImagePlus,
   Layers,
   MessageCircle,
   SlidersHorizontal,
@@ -92,9 +93,19 @@ export function App() {
   }, [themeToast]);
 
   // Studio Project State & History
-  const [project, setProject] = useState<StudioProject>(INITIAL_PROJECT);
+  const [project, setProject] = useState<StudioProject>(() => {
+    try {
+      const saved = localStorage.getItem('algammal_autosave_project_v1');
+      if (saved) { const parsed = JSON.parse(saved) as StudioProject; if (parsed?.layers?.length && parsed.scene && parsed.lighting) return parsed; }
+    } catch { /* ignore corrupt autosave */ }
+    return INITIAL_PROJECT;
+  });
   const [history, setHistory] = useState<StudioProject[]>([]);
   const [future, setFuture] = useState<StudioProject[]>([]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => { try { localStorage.setItem('algammal_autosave_project_v1', JSON.stringify(project)); } catch { /* storage may be full */ } }, 500);
+    return () => window.clearTimeout(timer);
+  }, [project]);
 
   const [fonts, setFonts] = useState<CustomFontItem[]>(BUILTIN_FONTS);
   const [fontVersion, setFontVersion] = useState(0);
@@ -105,6 +116,20 @@ export function App() {
   const [aboutOpen, setAboutOpen] = useState(false);
   const [mobilePanel, setMobilePanel] = useState<'viewport' | 'right' | 'left'>('viewport');
   const [showOrbitHud, setShowOrbitHud] = useState(true);
+  const [logoDataUrl, setLogoDataUrl] = useState<string>(() => {
+    try { return localStorage.getItem('algammal_logo_overlay_v1') || ''; } catch { return ''; }
+  });
+  const logoInputRef = useRef<HTMLInputElement | null>(null);
+  const handleLogoUpload = useCallback((file?: File) => {
+    if (!file || !file.type.startsWith('image/')) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const data = String(reader.result || '');
+      setLogoDataUrl(data);
+      try { localStorage.setItem('algammal_logo_overlay_v1', data); } catch { /* large images may exceed storage */ }
+    };
+    reader.readAsDataURL(file);
+  }, []);
 
   const viewportRef = useRef<Viewport3DHandle | null>(null);
 
@@ -339,6 +364,22 @@ export function App() {
     viewportRef.current?.setCameraView(view);
   };
 
+  // Fast editing shortcuts; form fields retain native typing and deletion behavior.
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      if (target?.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target?.tagName || '')) return;
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); event.shiftKey ? handleRedo() : handleUndo(); }
+      else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'y') { event.preventDefault(); handleRedo(); }
+      else if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'j') { event.preventDefault(); handleDuplicateLayer(project.activeLayerId); }
+      else if (event.key === 'Delete' || event.key === 'Backspace') { if (project.layers.length > 1) handleDeleteLayer(project.activeLayerId); }
+      else if (event.key === 'Escape') setMobilePanel('viewport');
+      else if (event.key.toLowerCase() === 'f') viewportRef.current?.setCameraView('reset');
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [handleUndo, handleRedo, handleDuplicateLayer, handleDeleteLayer, project.activeLayerId, project.layers.length]);
+
   return (
     <div className="studio-shell h-screen w-screen flex flex-col overflow-hidden">
       {/* Startup Splash Screen with Animated Counter */}
@@ -406,9 +447,20 @@ export function App() {
               lighting={project.lighting}
               sceneSettings={project.scene}
               fontVersion={fontVersion}
+              logoDataUrl={logoDataUrl || undefined}
               onSelectLayer={handleSelectLayer}
               onStatsUpdate={setStats}
             />
+
+            {/* Transparent logo artwork: uploaded PNGs retain alpha and are stored locally. */}
+            <input ref={logoInputRef} type="file" accept="image/png,image/webp,image/svg+xml" className="hidden" onChange={(event) => { handleLogoUpload(event.target.files?.[0]); event.currentTarget.value = ''; }} />
+            <div className="absolute top-3 right-3 z-10 flex items-center gap-2">
+              <button type="button" onClick={() => logoInputRef.current?.click()} title="إضافة شعار بخلفية شفافة" className="flex items-center gap-2 rounded-full border border-white/15 bg-[#12141C]/85 px-3 py-2 text-[11px] font-bold text-white shadow-xl backdrop-blur hover:border-cyan-300/60">
+                <ImagePlus className="h-4 w-4 text-cyan-300" /> {logoDataUrl ? 'تغيير الشعار' : 'إضافة لوجو'}
+              </button>
+              {logoDataUrl && <button type="button" onClick={() => { setLogoDataUrl(''); try { localStorage.removeItem('algammal_logo_overlay_v1'); } catch {} }} className="rounded-full border border-white/15 bg-[#12141C]/85 px-2.5 py-2 text-[10px] text-slate-300 hover:text-white">إزالة</button>}
+            </div>
+
 
             {/* Floating Magic Theme Switcher Pill inside Main Workspace (Top-Left) */}
             <button

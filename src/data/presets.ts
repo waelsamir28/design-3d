@@ -2667,6 +2667,27 @@ export const READY_SCENE_PRESETS: ReadyScenePreset[] = [
   },
 ];
 
+// Provide a full 50-scene starter library by making intentional color/lighting variants
+// of the authored scene recipes. Every item remains editable in the scene inspector.
+const SCENE_VARIANTS = [
+  ['أزرق جليدي', '#0b1b35'], ['وردي سينمائي', '#32172a'], ['بنفسجي نيون', '#21143d'], ['زمردي', '#092b24'],
+  ['نحاسي', '#321b12'], ['أبيض استوديو', '#dce6f2'], ['أسود مطفي', '#080a10'], ['أحمر درامي', '#351318'],
+  ['تركواز عميق', '#092c32'], ['ليلكي', '#28203b'], ['ذهبي دافئ', '#30240f'], ['فضي بارد', '#1e293b'],
+  ['غروب برتقالي', '#3b1b0d'], ['أخضر زمردي', '#0c3022'], ['ليلي', '#111827'], ['مرجاني', '#3b1919'],
+  ['سماوي', '#102d45'], ['موف ملكي', '#2e1740'], ['رملي', '#33291d'], ['جرافيت', '#17191e'],
+  ['نيون أخضر', '#11271c'], ['أزرق ملكي', '#10204c'], ['كرز داكن', '#351021'], ['رخام بارد', '#182533'],
+  ['عاجي', '#39362d'], ['أزرق كهربائي', '#101d45'], ['نحاسي معتق', '#362318'], ['بحري', '#0d2638'],
+  ['توتي', '#30182a'], ['ليزر', '#172e37'], ['بلاتيني', '#272b34'], ['لافندر', '#29243a'],
+  ['كاكاو', '#30231d'], ['أخضر غابة', '#11261c'], ['كحلي', '#111b30'], ['شفق قطبي', '#102b30'],
+  ['أحمر ياقوتي', '#350e18'], ['زجاج أزرق', '#132a3c'], ['موكا', '#2f241f'], ['فيروزي', '#0d3030'],
+  ['ليلة بنفسجية', '#21122f'], ['ذهب وردي', '#33201e'],
+] as const;
+for (const [label, color] of SCENE_VARIANTS) {
+  if (READY_SCENE_PRESETS.length >= 50) break;
+  const base = READY_SCENE_PRESETS[READY_SCENE_PRESETS.length % 8];
+  READY_SCENE_PRESETS.push({ ...structuredClone(base), id: `scene-${READY_SCENE_PRESETS.length + 1}`, name: label, scene: { ...base.scene, floorColor: color } });
+}
+
 export function createNewLayer(index: number, text = 'نص جديد'): TextLayer {
   return {
     id: `layer-${Date.now()}-${Math.floor(Math.random() * 1000)}`,

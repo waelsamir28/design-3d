@@ -157,6 +157,24 @@ export const BUILTIN_FONTS: CustomFontItem[] = [
   },
 ];
 
+// Expand the curated browser library to a 50-entry Arabic/Latin selection.
+const EXTRA_FONT_FAMILIES = [
+  ['Cairo', 'كايرو هندسي'], ['Tajawal', 'تجول عصري'], ['Changa', 'شانجا قوي'], ['Amiri', 'أميري كلاسيكي'],
+  ['Rubik', 'روبيك دائري'], ['Outfit', 'أوتفت حديث'], ['Anton', 'أنتون عريض'], ['Cinzel', 'سينزل ملكي'],
+  ['Lalezar', 'لاليزار إعلاني'], ['Noto Sans Arabic', 'نوتو عربي'], ['Noto Serif Arabic', 'نوتو عربي سيريف'],
+  ['El Messiri', 'المسيري أنيق'], ['Almarai', 'المراعي واضح'], ['Reem Kufi', 'ريم كوفي'], ['Marhey', 'مرحي مرح'],
+  ['Playfair Display', 'بلاي فير كلاسيكي'], ['Montserrat', 'مونتسيرات عصري'], ['Oswald', 'أوزوالد مكثف'],
+  ['Righteous', 'رايتيوس هندسي'], ['Merriweather', 'مريويذر سيريف'], ['Roboto', 'روبوتو نظيف'],
+  ['Lora', 'لورا تحريري'], ['Space Grotesk', 'سبيس جروتسك تقني'], ['DM Sans', 'دي إم سانس'],
+  ['Fira Sans', 'فيرا سانس'], ['Archivo Black', 'أرشيفو ثقيل'], ['Bebas Neue', 'بيباس إعلاني'],
+  ['Cormorant Garamond', 'كورمورانت فاخر'], ['Exo 2', 'إكسو تقني'], ['Ubuntu', 'أوبونتو ودي'],
+  ['Noto Naskh Arabic', 'نوتو نسخ'],
+] as const;
+for (const [family, label] of EXTRA_FONT_FAMILIES) {
+  if (BUILTIN_FONTS.length >= 50) break;
+  BUILTIN_FONTS.push({ id: `catalog-${BUILTIN_FONTS.length + 1}`, name: `${label} (${family})`, family, weight: 700, category: /Arabic|Cairo|Tajawal|Changa|Amiri|Rubik|Lalezar|Messiri|Almarai|Kufi|Marhey/.test(family) ? 'arabic' : 'latin', sample: 'تصميم 3D • BRAND' });
+}
+
 export async function loadCustomFontFile(file: File): Promise<CustomFontItem> {
   const buffer = await file.arrayBuffer();
   const cleanName = file.name.replace(/\.(ttf|otf|woff2?|TTF|OTF)$/i, '').replace(/[^a-zA-Z0-9\u0600-\u06FF\s_-]/g, '');

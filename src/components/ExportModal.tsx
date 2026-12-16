@@ -137,6 +137,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
     );
   };
 
+  const handleExportGlb = () => {
+    if (!isPro) { requireExportActivation('مجسم ثلاثي الأبعاد بخاماته بصيغة GLB'); return; }
+    return runAction('glb', async () => {
+      const vp = viewportRef.current;
+      if (!vp) throw new Error('محرك العرض غير جاهز');
+      downloadBlob(await vp.exportGlbBlob(), 'Design3DStudio_Model.glb');
+    }, 'تم تصدير النموذج بصيغة GLB بخاماته بنجاح.');
+  };
+
   const handleExportSvg = () => {
     if (!isPro) {
       requireExportActivation('ملف فيكتور SVG Vector');
@@ -425,7 +434,7 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               </div>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <button
                 type="button"
                 onClick={handleExportObj}
@@ -434,6 +443,15 @@ export const ExportModal: React.FC<ExportModalProps> = ({
               >
                 {!isPro ? <Lock className="h-3.5 w-3.5 text-red-400" /> : <Box className="h-3.5 w-3.5" />}
                 <span>تصدير (.OBJ)</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleExportGlb}
+                disabled={busyKey !== null}
+                className="py-2.5 px-2 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-400/40 text-cyan-200 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer"
+              >
+                {!isPro ? <Lock className="h-3.5 w-3.5 text-red-400" /> : <Box className="h-3.5 w-3.5" />}
+                <span>تصدير (.GLB)</span>
               </button>
               <button
                 type="button"
